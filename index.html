@@ -154,7 +154,8 @@ window.saveCloudRecord = async (type, record) => {
   if (!cloudUser) throw new Error("尚未完成登入驗證。");
   const collectionName = cloudCollections[type];
   if (!collectionName) throw new Error("此資料類型尚未開放雲端儲存。");
-  const payload = { ...record, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };\n  if (type === "applications") payload.applicantUid = cloudUser.uid;
+  const payload = { ...record, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  if (type === "applications") payload.applicantUid = cloudUser.uid;
   if (type === "students") payload.assistantUids = Array.isArray(record.assistantUids) ? record.assistantUids : [];
   await addDoc(collection(db, collectionName), payload);
 };
@@ -169,11 +170,15 @@ const setMessage = (message, isError = true) => {
   authMessage.style.color = isError ? "#a14c4c" : "#39765b";
 };
 const showApp = (user, profile) => {
-  cloudUser = user;\n  document.body.classList.remove("auth-pending", "auth-logged-out");\n  startCloudListeners();
+  cloudUser = user;
+  document.body.classList.remove("auth-pending", "auth-logged-out");
+  startCloudListeners();
   document.getElementById("userLabel").textContent =
     (profile.name || user.email || "已登入") + "（" + profile.role + "）";
 };
-const showLogin = () => {\n  cloudUser = null;\n  stopCloudListeners();
+const showLogin = () => {
+  cloudUser = null;
+  stopCloudListeners();
   document.body.classList.add("auth-logged-out");
   document.body.classList.remove("auth-pending");
 };
