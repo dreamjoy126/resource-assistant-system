@@ -90,8 +90,8 @@ if(current==="students")html=head("學生服務管理","管理學生支持需求
 if(current==="monthly")html=head("每月服務紀錄表","登錄助理人員每次服務情形，供每月核對及時數統計。",'<button class="btn" onclick="openForm(\'monthly\')">＋ 新增服務紀錄</button>')+'<div class="panel"><div class="toolbar"><input id="search" placeholder="搜尋助理、學生或工作內容" oninput="filterTable()"><select id="monthFilter" onchange="filterTable()"><option value="">全部月份</option>'+Array.from({length:12},(_,i)=>'<option value="-'+String(i+1).padStart(2,"0")+'-"> '+(i+1)+' 月</option>').join("")+'</select></div><div id="monthlyTable">'+table(data.monthly.slice().reverse(),[["date","服務日期"],["assistant","助理人員"],["student","服務學生"],["hours","服務時數"],["content","工作內容"],["situation","服務情形"]],"monthly")+'</div></div>';
 if(current==="feedback")html=head("期末回饋","彙整助理人員自評、學生回饋及輔導員評估。",'<button class="btn" onclick="openForm(\'feedback\')">＋ 新增期末回饋</button>')+'<div class="panel">'+table(data.feedback,[["term","學期"],["assistant","助理人員"],["student","服務學生"],["self","助理自評摘要"],["studentFeedback","學生回饋摘要"],["evaluation","輔導員評估"]],"feedback")+'</div>';
 if(current==="reports")html=head("服務統計","依助理人員、學生及月份彙整服務時數。")+'<div class="cards">'+stat("⏱️","#eaf3fa","累計服務時數",data.monthly.reduce((s,x)=>s+(Number(x.hours)||0),0),"依目前登錄資料計算")+stat("🧾","#fff2c9","服務紀錄筆數",data.monthly.length,"所有月份合計")+stat("👥","#fbe8ee","助理人員",data.applications.length,"已建檔人數")+stat("🎓","#e5f4ed","服務學生",data.students.length,"已建檔人數")+'</div><div class="panel"><div class="panel-head"><h2>助理人員服務時數</h2></div>'+ (data.applications.length?'<div class="table-wrap"><table><thead><tr><th>助理人員</th><th>服務紀錄筆數</th><th>累計時數</th></tr></thead><tbody>'+data.applications.map(a=>{let rows=data.monthly.filter(x=>x.assistant===a.name);return '<tr><td>'+esc(a.name)+'</td><td>'+rows.length+'</td><td>'+rows.reduce((s,x)=>s+(Number(x.hours)||0),0)+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="empty">新增助理人員及服務紀錄後，即可查看統計。</div>')+'</div>';
-if(current==="accounts")html=head("帳號與權限","正式版將由管理者建立帳號並分配資料存取範圍。")+'<div class="panel"><h2>預計角色與權限</h2><div class="table-wrap"><table><thead><tr><th>角色</th><th>功能權限規劃</th></tr></thead><tbody><tr><td><span class="pill">管理者</span></td><td>全部資料管理、帳號設定、權限分配、統計及匯出</td></tr><tr><td><span class="pill">輔導員</span></td><td>管理所負責學生、審核申請、檢視服務紀錄及評估</td></tr><tr><td><span class="pill">助理人員</span></td><td>僅檢視被指派學生，填寫本人每月紀錄及期末自評</td></tr><tr><td><span class="pill">查詢者</span></td><td>依授權範圍檢視資料，不可新增、修改或刪除</td></tr></tbody></table></div><div class="notice" style="margin-top:16px">正式上線前會以 Firebase Authentication 與 Firestore Security Rules 實作權限控管；不能只靠網頁畫面隱藏按鈕來保護個資。</div></div>';
-document.getElementById("page").innerHTML=html}
+if(current==="accounts")html=head("帳號與權限","由管理者建立登入帳號，並調整各帳號的系統角色及啟用狀態。") + '<div id="accountManagement"></div>';
+document.getElementById("page").innerHTML=html; if(current==="accounts" && window.renderAccounts) window.renderAccounts();}
 function go(p){current=p;page()}
 document.getElementById("nav").addEventListener("click",e=>{let b=e.target.closest("button[data-page]");if(b)go(b.dataset.page)});
 const fields={
@@ -111,10 +111,10 @@ page();
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   GoogleAuthProvider, signInWithPopup, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, doc, getDoc, collection, addDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, addDoc, deleteDoc, onSnapshot, serverTimestamp, getDocs, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAcQzk4d9B6k12SOyf0zyfQzkfsY8zONfI",
@@ -128,6 +128,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+let currentProfile = null;
 const authMessage = document.getElementById("authMessage");
 let cloudUser = null;
 let cloudUnsubscribers = [];
@@ -171,6 +172,7 @@ const setMessage = (message, isError = true) => {
 };
 const showApp = (user, profile) => {
   cloudUser = user;
+  currentProfile = profile;
   document.body.classList.remove("auth-pending", "auth-logged-out");
   startCloudListeners();
   document.getElementById("userLabel").textContent =
@@ -178,6 +180,7 @@ const showApp = (user, profile) => {
 };
 const showLogin = () => {
   cloudUser = null;
+  currentProfile = null;
   stopCloudListeners();
   document.body.classList.add("auth-logged-out");
   document.body.classList.remove("auth-pending");
@@ -220,6 +223,105 @@ document.getElementById("googleLoginBtn").addEventListener("click", async () => 
     setMessage("Google 登入失敗：" + (error.code || error.message));
   }
 });
+
+window.renderAccounts = async () => {
+  const host = document.getElementById("accountManagement");
+  if (!host) return;
+  if (!cloudUser || !currentProfile || currentProfile.role !== "admin") {
+    host.innerHTML = '<div class="notice">只有管理者可以新增帳號及調整權限。</div>';
+    return;
+  }
+  host.innerHTML = '<div class="muted">正在載入帳號清單……</div>';
+  try {
+    const snap = await getDocs(collection(db, "users"));
+    const users = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+    host.innerHTML = `
+      <div class="panel">
+        <h2>新增系統帳號</h2>
+        <p class="muted">建立 Email／密碼登入帳號，並立即設定系統角色。密碼由管理者設定後，請安全地交付本人。</p>
+        <form id="newAccountForm">
+          <div class="formgrid" style="margin-top:16px">
+            <div class="field"><label>姓名／顯示名稱 *</label><input name="name" required maxlength="60"></div>
+            <div class="field"><label>電子郵件 *</label><input name="email" type="email" required></div>
+            <div class="field"><label>初始登入密碼 *</label><input name="password" type="password" minlength="6" required autocomplete="new-password"></div>
+            <div class="field"><label>帳號角色 *</label><select name="role"><option value="assistant">助理人員</option><option value="counselor">輔導員</option><option value="viewer">查詢者</option><option value="admin">管理者</option></select></div>
+          </div>
+          <button class="btn" type="submit" id="createAccountBtn">建立帳號</button>
+          <div id="accountMessage" class="muted" style="margin-top:10px"></div>
+        </form>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>現有帳號與權限</h2><span class="muted">共 ${users.length} 個帳號</span></div>
+        <div class="table-wrap"><table><thead><tr><th>姓名</th><th>電子郵件</th><th>角色</th><th>狀態</th><th>操作</th></tr></thead><tbody>
+        ${users.map(u => `<tr>
+          <td>${esc(u.name || "未設定")}</td><td>${esc(u.email || "—")}</td>
+          <td><select id="role-${esc(u.uid)}" ${u.uid===cloudUser.uid?"disabled":""}>
+            <option value="admin" ${u.role==="admin"?"selected":""}>管理者</option>
+            <option value="counselor" ${u.role==="counselor"?"selected":""}>輔導員</option>
+            <option value="assistant" ${u.role==="assistant"?"selected":""}>助理人員</option>
+            <option value="viewer" ${u.role==="viewer"?"selected":""}>查詢者</option>
+          </select></td>
+          <td><select id="active-${esc(u.uid)}" ${u.uid===cloudUser.uid?"disabled":""}>
+            <option value="true" ${u.active===true?"selected":""}>啟用</option>
+            <option value="false" ${u.active!==true?"selected":""}>停用</option>
+          </select></td>
+          <td><button class="btn light" onclick="window.saveAccountAccess('${esc(u.uid)}')" ${u.uid===cloudUser.uid?"disabled":""}>儲存權限</button></td>
+        </tr>`).join("")}
+        </tbody></table></div>
+        <p class="muted" style="margin-top:12px">為避免管理者誤鎖自己，自己的角色與啟用狀態不能在此頁修改。</p>
+      </div>`;
+    document.getElementById("newAccountForm").addEventListener("submit", window.createSystemAccount);
+  } catch (error) {
+    host.innerHTML = '<div class="notice">帳號清單載入失敗：' + esc(error.code || error.message) + '</div>';
+  }
+};
+window.createSystemAccount = async event => {
+  event.preventDefault();
+  if (!cloudUser || currentProfile?.role !== "admin") return alert("只有管理者可以建立帳號。");
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form).entries());
+  const button = document.getElementById("createAccountBtn");
+  const message = document.getElementById("accountMessage");
+  button.disabled = true;
+  message.textContent = "正在建立帳號……";
+  let secondaryApp;
+  try {
+    const secondaryName = "account-creator-" + Date.now();
+    secondaryApp = initializeApp(firebaseConfig, secondaryName);
+    const secondaryAuth = getAuth(secondaryApp);
+    const credential = await createUserWithEmailAndPassword(secondaryAuth, values.email.trim(), values.password);
+    await signOut(secondaryAuth);
+    await setDoc(doc(db, "users", credential.user.uid), {
+      name: values.name.trim(),
+      email: values.email.trim(),
+      role: values.role,
+      active: true,
+      createdAt: serverTimestamp(),
+      createdBy: cloudUser.uid
+    });
+    message.textContent = "帳號建立成功！請通知使用者使用此電子郵件及初始密碼登入。";
+    form.reset();
+    await window.renderAccounts();
+  } catch (error) {
+    message.textContent = "建立失敗：" + (error.code || error.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+window.saveAccountAccess = async uid => {
+  if (!cloudUser || currentProfile?.role !== "admin") return alert("只有管理者可以調整權限。");
+  const role = document.getElementById("role-" + uid)?.value;
+  const active = document.getElementById("active-" + uid)?.value === "true";
+  if (!confirm("確定要更新此帳號的角色及啟用狀態嗎？")) return;
+  try {
+    await updateDoc(doc(db, "users", uid), { role, active, updatedAt: serverTimestamp(), updatedBy: cloudUser.uid });
+    alert("權限已更新。");
+    await window.renderAccounts();
+  } catch (error) {
+    alert("權限更新失敗：" + (error.code || error.message));
+  }
+};
+
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   await signOut(auth);
 });
