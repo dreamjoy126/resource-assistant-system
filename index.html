@@ -154,7 +154,7 @@ window.saveCloudRecord = async (type, record) => {
   if (!cloudUser) throw new Error("尚未完成登入驗證。");
   const collectionName = cloudCollections[type];
   if (!collectionName) throw new Error("此資料類型尚未開放雲端儲存。");
-  const payload = { ...record, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  const payload = { ...record, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };\n  if (type === "applications") payload.applicantUid = cloudUser.uid;
   if (type === "students") payload.assistantUids = Array.isArray(record.assistantUids) ? record.assistantUids : [];
   await addDoc(collection(db, collectionName), payload);
 };
