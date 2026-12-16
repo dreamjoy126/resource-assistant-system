@@ -32,7 +32,7 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
  <div class="auth-card">
   <div class="auth-logo">🌱</div>
   <h1>資源教室助理人員管理系統</h1>
-  <div class="auth-sub">請使用已授權的系統帳號登入</div>
+  <div class="auth-sub">助理人員可使用自己的 Gmail 自行註冊及登入</div>
   <form id="loginForm">
    <label for="loginEmail">電子郵件</label>
    <input id="loginEmail" type="email" autocomplete="username" required placeholder="請輸入電子郵件">
@@ -40,9 +40,9 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
    <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="請輸入密碼">
    <button type="submit" id="emailLoginBtn">電子郵件登入</button>
   </form>
-  <button type="button" class="google" id="googleLoginBtn">使用 Google 帳號登入</button>
+  <button type="button" class="google" id="googleLoginBtn">使用 Google 帳號註冊／登入</button>
   <div class="auth-message" id="authMessage" role="status"></div>
-  <div class="auth-help">本系統採邀請／授權帳號制，不提供自行註冊。登入成功後，系統會核對 Firestore users 集合中的帳號權限。</div>
+  <div class="auth-help">首次使用請點選 Google 帳號註冊／登入。註冊後會進入待審核狀態，管理者核准並設定角色後，才能使用系統及查看授權資料。電子郵件密碼登入保留供既有帳號使用。</div>
  </div>
 </div>
 
@@ -238,7 +238,7 @@ window.renderAccounts = async () => {
     host.innerHTML = `
       <div class="panel">
         <h2>新增系統帳號</h2>
-        <p class="muted">建立 Email／密碼登入帳號，並立即設定系統角色。密碼由管理者設定後，請安全地交付本人。</p>
+        <p class="muted">使用者可自行以 Google 帳號註冊；新帳號會列在下方「待審核」清單，由管理者核准角色及啟用狀態。</p>
         <form id="newAccountForm">
           <div class="formgrid" style="margin-top:16px">
             <div class="field"><label>姓名／顯示名稱 *</label><input name="name" required maxlength="60"></div>
@@ -256,7 +256,7 @@ window.renderAccounts = async () => {
         ${users.map(u => `<tr>
           <td>${esc(u.name || "未設定")}</td><td>${esc(u.email || "—")}</td>
           <td><select id="role-${esc(u.uid)}" ${u.uid===cloudUser.uid?"disabled":""}>
-            <option value="admin" ${u.role==="admin"?"selected":""}>管理者</option>
+            <option value="pending" ${u.role==="pending"?"selected":""}>待審核</option>\n            <option value="admin" ${u.role==="admin"?"selected":""}>管理者</option>
             <option value="counselor" ${u.role==="counselor"?"selected":""}>輔導員</option>
             <option value="assistant" ${u.role==="assistant"?"selected":""}>助理人員</option>
             <option value="viewer" ${u.role==="viewer"?"selected":""}>查詢者</option>
@@ -273,39 +273,6 @@ window.renderAccounts = async () => {
     document.getElementById("newAccountForm").addEventListener("submit", window.createSystemAccount);
   } catch (error) {
     host.innerHTML = '<div class="notice">帳號清單載入失敗：' + esc(error.code || error.message) + '</div>';
-  }
-};
-window.createSystemAccount = async event => {
-  event.preventDefault();
-  if (!cloudUser || currentProfile?.role !== "admin") return alert("只有管理者可以建立帳號。");
-  const form = event.currentTarget;
-  const values = Object.fromEntries(new FormData(form).entries());
-  const button = document.getElementById("createAccountBtn");
-  const message = document.getElementById("accountMessage");
-  button.disabled = true;
-  message.textContent = "正在建立帳號……";
-  let secondaryApp;
-  try {
-    const secondaryName = "account-creator-" + Date.now();
-    secondaryApp = initializeApp(firebaseConfig, secondaryName);
-    const secondaryAuth = getAuth(secondaryApp);
-    const credential = await createUserWithEmailAndPassword(secondaryAuth, values.email.trim(), values.password);
-    await signOut(secondaryAuth);
-    await setDoc(doc(db, "users", credential.user.uid), {
-      name: values.name.trim(),
-      email: values.email.trim(),
-      role: values.role,
-      active: true,
-      createdAt: serverTimestamp(),
-      createdBy: cloudUser.uid
-    });
-    message.textContent = "帳號建立成功！請通知使用者使用此電子郵件及初始密碼登入。";
-    form.reset();
-    await window.renderAccounts();
-  } catch (error) {
-    message.textContent = "建立失敗：" + (error.code || error.message);
-  } finally {
-    button.disabled = false;
   }
 };
 window.saveAccountAccess = async uid => {
