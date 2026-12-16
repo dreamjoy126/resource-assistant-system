@@ -61,12 +61,12 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
   <button data-page="reports"><span class="ico">📊</span>服務統計</button>
   <button data-page="accounts"><span class="ico">🔐</span>帳號與權限</button>
  </nav>
- <div class="side-note">🌼 溫馨提醒<br>本畫面目前為前端試用版。Firebase 尚未連接前，請勿輸入真實學生個資或正式服務紀錄。</div>
+ <div class="side-note">☁️ 雲端同步<br>助理人員申請及學生服務資料會同步至 Firestore。每月紀錄與期末回饋尚待串接。</div>
 </aside>
 <main class="main">
  <header class="topbar"><div class="crumb">資源教室 / <span id="crumb">首頁總覽</span></div><div class="user"><div class="avatar">👩🏻‍💼</div><span id="userLabel">正在確認登入狀態…</span><button id="logoutBtn" type="button">登出</button></div></header>
  <section class="content">
-  <div class="notice">🔒 <b>試用模式提醒：</b>目前資料僅暫存在這個瀏覽器，尚未連接 Firebase，也沒有正式帳號驗證。請使用虛構資料測試介面。</div>
+  <div class="notice">☁️ <b>雲端資料模式：</b>助理人員申請及學生服務資料已連接 Firebase Firestore；請確認帳號權限後再輸入正式資料。其他功能將分階段串接。</div>
   <div id="page"></div>
   <div class="foot">資源教室助理人員管理系統 · 版本 0.1 前端預覽</div>
  </section>
@@ -102,8 +102,8 @@ feedback:[["term","學期","text",true],["assistant","助理人員","text",true]
 };
 function openForm(type){formType=type;document.getElementById("modalTitle").textContent="新增"+labels[type];document.getElementById("formFields").innerHTML='<div class="formgrid">'+fields[type].map(f=>'<div class="field '+(f[2]==="textarea"?'span2':'')+'"><label>'+f[1]+(f[3]?' *':'')+'</label>'+(f[2]==="textarea"?'<textarea name="'+f[0]+'" '+(f[3]?'required':'')+'></textarea>':f[2]==="select"?'<select name="'+f[0]+'">'+f[4].map(v=>'<option>'+v+'</option>').join("")+'</select>':'<input name="'+f[0]+'" type="'+f[2]+'" '+(f[3]?'required':'')+(f[0]==="hours"?' min="0" step="0.5"':'')+'>')+'</div>').join("")+'</div>';document.getElementById("modal").classList.add("show")}
 document.getElementById("cancel").onclick=()=>document.getElementById("modal").classList.remove("show");
-document.getElementById("recordForm").onsubmit=e=>{e.preventDefault();let obj=Object.fromEntries(new FormData(e.target).entries());data[formType].push(obj);save();document.getElementById("modal").classList.remove("show");page()};
-function removeRow(type,i){if(confirm("確定刪除此筆試用資料？")){data[type].splice(i,1);save();page()}}
+document.getElementById("recordForm").onsubmit=async e=>{e.preventDefault();let obj=Object.fromEntries(new FormData(e.target).entries());try{if(window.saveCloudRecord && ["applications","students"].includes(formType)){await window.saveCloudRecord(formType,obj);}else{data[formType].push(obj);save();}document.getElementById("modal").classList.remove("show");e.target.reset();page();}catch(error){alert("儲存失敗："+(error.code||error.message));}};
+async function removeRow(type,i){if(!confirm("確定刪除此筆資料？"))return;try{const row=data[type][i];if(["applications","students"].includes(type)&&row?._id){await window.deleteCloudRecord(type,row._id);}else{data[type].splice(i,1);save();page();}}catch(error){alert("刪除失敗："+(error.code||error.message));}}
 function filterTable(){let q=(document.getElementById("search")?.value||"").toLowerCase(),m=document.getElementById("monthFilter")?.value||"";let rows=data.monthly.slice().reverse().filter(x=>Object.values(x).join(" ").toLowerCase().includes(q)&&(!m||String(x.date||"").includes(m)));document.getElementById("monthlyTable").innerHTML=table(rows,[["date","服務日期"],["assistant","助理人員"],["student","服務學生"],["hours","服務時數"],["content","工作內容"],["situation","服務情形"]],"monthly")}
 page();
 </script>
@@ -114,7 +114,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   GoogleAuthProvider, signInWithPopup, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, addDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAcQzk4d9B6k12SOyf0zyfQzkfsY8zONfI",
@@ -129,16 +129,51 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const authMessage = document.getElementById("authMessage");
+let cloudUser = null;
+let cloudUnsubscribers = [];
+const cloudCollections = { applications: "applications", students: "students" };
+function stopCloudListeners() {
+  cloudUnsubscribers.forEach(unsub => unsub());
+  cloudUnsubscribers = [];
+}
+function startCloudListeners() {
+  stopCloudListeners();
+  for (const [localKey, collectionName] of Object.entries(cloudCollections)) {
+    const unsub = onSnapshot(collection(db, collectionName), snapshot => {
+      data[localKey] = snapshot.docs.map(item => ({ ...item.data(), _id: item.id }));
+      save();
+      if (typeof page === "function") page();
+    }, error => {
+      console.error("Firestore read error:", collectionName, error);
+      setMessage("雲端資料讀取失敗：" + error.code, true);
+    });
+    cloudUnsubscribers.push(unsub);
+  }
+}
+window.saveCloudRecord = async (type, record) => {
+  if (!cloudUser) throw new Error("尚未完成登入驗證。");
+  const collectionName = cloudCollections[type];
+  if (!collectionName) throw new Error("此資料類型尚未開放雲端儲存。");
+  const payload = { ...record, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  if (type === "students") payload.assistantUids = Array.isArray(record.assistantUids) ? record.assistantUids : [];
+  await addDoc(collection(db, collectionName), payload);
+};
+window.deleteCloudRecord = async (type, id) => {
+  if (!cloudUser) throw new Error("尚未完成登入驗證。");
+  const collectionName = cloudCollections[type];
+  if (!collectionName || !id) throw new Error("找不到要刪除的雲端資料。");
+  await deleteDoc(doc(db, collectionName, id));
+};
 const setMessage = (message, isError = true) => {
   authMessage.textContent = message;
   authMessage.style.color = isError ? "#a14c4c" : "#39765b";
 };
 const showApp = (user, profile) => {
-  document.body.classList.remove("auth-pending", "auth-logged-out");
+  cloudUser = user;\n  document.body.classList.remove("auth-pending", "auth-logged-out");\n  startCloudListeners();
   document.getElementById("userLabel").textContent =
     (profile.name || user.email || "已登入") + "（" + profile.role + "）";
 };
-const showLogin = () => {
+const showLogin = () => {\n  cloudUser = null;\n  stopCloudListeners();
   document.body.classList.add("auth-logged-out");
   document.body.classList.remove("auth-pending");
 };
