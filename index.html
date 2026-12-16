@@ -112,7 +112,7 @@ page();
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  GoogleAuthProvider, signInWithPopup, signOut
+  GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import { getFirestore, doc, getDoc, collection, addDoc, deleteDoc, onSnapshot, serverTimestamp, getDocs, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
@@ -229,12 +229,24 @@ document.getElementById("loginForm").addEventListener("submit", async (event) =>
   }
 });
 document.getElementById("googleLoginBtn").addEventListener("click", async () => {
+  const provider = new GoogleAuthProvider();
   try {
-    setMessage("正在開啟 Google 登入……", false);
-    await signInWithPopup(auth, new GoogleAuthProvider());
+    setMessage("正在前往 Google 帳號登入……", false);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isMobile) {
+      await signInWithRedirect(auth, provider);
+    } else {
+      await signInWithPopup(auth, provider);
+    }
   } catch (error) {
     setMessage("Google 登入失敗：" + (error.code || error.message));
   }
+});
+
+// 手機導向 Google 登入返回系統時，讀取登入結果並顯示錯誤訊息。
+getRedirectResult(auth).catch(error => {
+  setMessage("Google 登入失敗：" + (error.code || error.message));
 });
 
 window.renderAccounts = async () => {
