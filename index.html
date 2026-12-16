@@ -20,6 +20,8 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
 .auth-card input{width:100%;border:1px solid #dce5ed;border-radius:9px;padding:12px;font-size:14px}
 .auth-card button{width:100%;margin-top:12px;border:0;border-radius:10px;padding:12px;font-weight:600;background:#244a70;color:#fff}
 .auth-card button.google{background:#edf4f9;color:#244a70}
+.auth-card a.chrome-open{display:block;width:100%;margin-top:12px;border-radius:10px;padding:12px;text-align:center;text-decoration:none;font-size:14px;font-weight:700;background:#e5f4ed;color:#286348;border:1px solid #cce8d9}
+.auth-card a.chrome-open:active{transform:scale(.99)}
 .auth-message{font-size:12px;line-height:1.6;margin-top:14px;color:#a14c4c;white-space:pre-wrap}
 .auth-help{font-size:11px;color:#718096;line-height:1.7;margin-top:18px}
 #logoutBtn{border:1px solid #dce5ed;background:#fff;color:#52677a;border-radius:9px;padding:8px 11px;font-size:12px}
@@ -41,6 +43,8 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
    <button type="submit" id="emailLoginBtn">電子郵件登入</button>
   </form>
   <button type="button" class="google" id="googleLoginBtn">使用 Google 帳號註冊／登入</button>
+  <a class="chrome-open" id="openChromeBtn" href="googlechromes://dreamjoy126.github.io/resource-assistant-system/">🌐 使用 Google Chrome 開啟系統</a>
+  <div class="auth-help" style="margin-top:8px">若手機已安裝 Google Chrome，點選上方按鈕即可嘗試直接開啟 Chrome；若沒有反應，請確認已安裝 Chrome，或使用分享選單選擇 Chrome 開啟。</div>
   <div class="auth-message" id="authMessage" role="status"></div>
   <div class="auth-help">首次使用請點選 Google 帳號註冊／登入。註冊後會進入待審核狀態，管理者核准並設定角色後，才能使用系統及查看授權資料。電子郵件密碼登入保留供既有帳號使用。</div>
  </div>
