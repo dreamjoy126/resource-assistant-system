@@ -189,11 +189,24 @@ async function verifyProfile(user) {
   const profileRef = doc(db, "users", user.uid);
   const profileSnap = await getDoc(profileRef);
   if (!profileSnap.exists()) {
-    throw new Error("此帳號尚未取得系統授權。請聯絡管理者建立 users／UID 權限資料。");
+    const isGoogleUser = user.providerData?.some(provider => provider.providerId === "google.com");
+    if (isGoogleUser && user.email) {
+      await setDoc(profileRef, {
+        name: user.displayName || user.email.split("@")[0],
+        email: user.email,
+        role: "pending",
+        active: false,
+        createdAt: serverTimestamp()
+      });
+      throw new Error("Google 帳號註冊成功！目前為待審核狀態，請聯絡資源教室管理者核准。核准後即可重新登入。");
+    }
+    throw new Error("此帳號尚未完成系統註冊，請使用 Google 帳號註冊／登入。");
   }
   const profile = profileSnap.data();
-  if (profile.active !== true) {
-    throw new Error("此帳號目前未啟用，請聯絡系統管理者。");
+  if (profile.role === "pending" || profile.active !== true) {
+    throw new Error(profile.role === "pending"
+      ? "帳號已註冊，目前等待管理者審核。核准後即可重新登入。"
+      : "此帳號目前未啟用，請聯絡系統管理者。");
   }
   if (!["admin", "counselor", "assistant", "viewer"].includes(profile.role)) {
     throw new Error("帳號角色設定不正確，請聯絡系統管理者。");
@@ -238,17 +251,7 @@ window.renderAccounts = async () => {
     host.innerHTML = `
       <div class="panel">
         <h2>新增系統帳號</h2>
-        <p class="muted">使用者可自行以 Google 帳號註冊；新帳號會列在下方「待審核」清單，由管理者核准角色及啟用狀態。</p>
-        <form id="newAccountForm">
-          <div class="formgrid" style="margin-top:16px">
-            <div class="field"><label>姓名／顯示名稱 *</label><input name="name" required maxlength="60"></div>
-            <div class="field"><label>電子郵件 *</label><input name="email" type="email" required></div>
-            <div class="field"><label>初始登入密碼 *</label><input name="password" type="password" minlength="6" required autocomplete="new-password"></div>
-            <div class="field"><label>帳號角色 *</label><select name="role"><option value="assistant">助理人員</option><option value="counselor">輔導員</option><option value="viewer">查詢者</option><option value="admin">管理者</option></select></div>
-          </div>
-          <button class="btn" type="submit" id="createAccountBtn">建立帳號</button>
-          <div id="accountMessage" class="muted" style="margin-top:10px"></div>
-        </form>
+        <p class="muted">使用者可自行以 Google 帳號註冊；新帳號會列在下方清單，預設為「待審核」。請在下方將角色改為適當身分，並將狀態改為「啟用」，再按「儲存權限」。</p>
       </div>
       <div class="panel">
         <div class="panel-head"><h2>現有帳號與權限</h2><span class="muted">共 ${users.length} 個帳號</span></div>
@@ -256,7 +259,8 @@ window.renderAccounts = async () => {
         ${users.map(u => `<tr>
           <td>${esc(u.name || "未設定")}</td><td>${esc(u.email || "—")}</td>
           <td><select id="role-${esc(u.uid)}" ${u.uid===cloudUser.uid?"disabled":""}>
-            <option value="pending" ${u.role==="pending"?"selected":""}>待審核</option>\n            <option value="admin" ${u.role==="admin"?"selected":""}>管理者</option>
+            <option value="pending" ${u.role==="pending"?"selected":""}>待審核</option>
+            <option value="admin" ${u.role==="admin"?"selected":""}>管理者</option>
             <option value="counselor" ${u.role==="counselor"?"selected":""}>輔導員</option>
             <option value="assistant" ${u.role==="assistant"?"selected":""}>助理人員</option>
             <option value="viewer" ${u.role==="viewer"?"selected":""}>查詢者</option>
@@ -270,7 +274,6 @@ window.renderAccounts = async () => {
         </tbody></table></div>
         <p class="muted" style="margin-top:12px">為避免管理者誤鎖自己，自己的角色與啟用狀態不能在此頁修改。</p>
       </div>`;
-    document.getElementById("newAccountForm").addEventListener("submit", window.createSystemAccount);
   } catch (error) {
     host.innerHTML = '<div class="notice">帳號清單載入失敗：' + esc(error.code || error.message) + '</div>';
   }
