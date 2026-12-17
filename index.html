@@ -59,7 +59,7 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
   <div class="nav-label">資料管理</div>
   <button data-page="applications"><span class="ico">📝</span>助理人員需求申請</button>
   <button data-page="students"><span class="ico">🎓</span>助理人員基本資料</button>
-  <button data-page="monthly"><span class="ico">📅</span>每月紀錄表</button>
+  <button data-page="monthly"><span class="ico">📅</span>學生助理人員(協助同學)工作紀錄表</button>
   <button data-page="feedback"><span class="ico">💬</span>期末回饋</button>
   <div class="nav-label">統計與設定</div>
   <button data-page="reports"><span class="ico">📊</span>服務統計</button>
@@ -78,7 +78,7 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
 </div>
 <div class="modal" id="modal"><div class="dialog"><h2 id="modalTitle">新增資料</h2><form id="recordForm"><div id="formFields"></div><div class="dialog-actions"><button type="button" class="btn light" id="cancel">取消</button><button class="btn" type="submit">儲存資料</button></div></form></div></div>
 <script>
-const labels={dashboard:"首頁總覽",applications:"助理人員需求申請",students:"助理人員基本資料",monthly:"每月紀錄表",feedback:"期末回饋",reports:"服務統計",accounts:"帳號與權限"};
+const labels={dashboard:"首頁總覽",applications:"助理人員需求申請",students:"助理人員基本資料",monthly:"學生助理人員(協助同學)工作紀錄表",feedback:"期末回饋",reports:"服務統計",accounts:"帳號與權限"};
 const seed={applications:[],students:[],monthly:[],feedback:[]};
 let data;try{const storedData=JSON.parse(localStorage.getItem("ras-demo-data")||"null");data={...seed,...(storedData&&typeof storedData==="object"?storedData:{})};}catch(error){console.error("本機暫存資料讀取失敗，先以空白資料啟動：",error);data={...seed};}for(const key of Object.keys(seed)){if(!Array.isArray(data[key]))data[key]=[];}
 let current="dashboard",formType="",editRecordIndex=null;
