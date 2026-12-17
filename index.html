@@ -80,7 +80,7 @@ body.auth-pending .auth-screen,body.auth-logged-out .auth-screen{display:flex}
 <script>
 const labels={dashboard:"首頁總覽",applications:"助理人員需求申請",students:"助理人員基本資料",monthly:"每月紀錄表",feedback:"期末回饋",reports:"服務統計",accounts:"帳號與權限"};
 const seed={applications:[],students:[],monthly:[],feedback:[]};
-let data=JSON.parse(localStorage.getItem("ras-demo-data")||"null")||seed;
+let data;try{const storedData=JSON.parse(localStorage.getItem("ras-demo-data")||"null");data={...seed,...(storedData&&typeof storedData==="object"?storedData:{})};}catch(error){console.error("本機暫存資料讀取失敗，先以空白資料啟動：",error);data={...seed};}for(const key of Object.keys(seed)){if(!Array.isArray(data[key]))data[key]=[];}
 let current="dashboard",formType="",editRecordIndex=null;
 function save(){localStorage.setItem("ras-demo-data",JSON.stringify(data))}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -135,7 +135,7 @@ document.getElementById("cancel").onclick=()=>{editRecordIndex=null;document.get
 document.getElementById("recordForm").onsubmit=async e=>{e.preventDefault();let obj=Object.fromEntries(new FormData(e.target).entries());if(formType==="applications"){obj.noRecommendation=!!e.target.elements.noRecommendation?.checked;obj.readRules=!!e.target.elements.readRules?.checked;}if(formType==="students"){obj.readRules=!!e.target.elements.readRules?.checked;obj.bankAccount=!!e.target.elements.bankAccount?.checked;obj.laborContract=!!e.target.elements.laborContract?.checked;}try{if(editRecordIndex!==null){const old=data[formType][editRecordIndex];if(!old||!canEditPending(old))throw new Error("此資料已審核或您不是原填表人，無法修改。");if(window.updateCloudRecord&&old._id){await window.updateCloudRecord(formType,old._id,obj);}else{data[formType][editRecordIndex]={...old,...obj};save();}editRecordIndex=null;}else{if(formType==="applications"||formType==="students")obj.status="待審核";if(window.saveCloudRecord&&["applications","students"].includes(formType)){await window.saveCloudRecord(formType,obj);}else{data[formType].push(obj);save();}}document.getElementById("modal").classList.remove("show");e.target.reset();page();}catch(error){console.error("資料儲存錯誤",error);alert("儲存失敗："+(error.code||error.message));}};
 async function removeRow(type,i){if(!confirm("確定刪除此筆資料？"))return;try{const row=data[type][i];if(["applications","students"].includes(type)&&row?._id){await window.deleteCloudRecord(type,row._id);}else{data[type].splice(i,1);save();page();}}catch(error){alert("刪除失敗："+(error.code||error.message));}}
 function filterTable(){let q=(document.getElementById("search")?.value||"").toLowerCase(),m=document.getElementById("monthFilter")?.value||"";let rows=data.monthly.slice().reverse().filter(x=>Object.values(x).join(" ").toLowerCase().includes(q)&&(!m||String(x.date||"").includes(m)));document.getElementById("monthlyTable").innerHTML=table(rows,[["date","服務日期"],["assistant","助理人員"],["student","服務學生"],["hours","服務時數"],["content","工作內容"],["situation","服務情形"]],"monthly")}
-page();
+try{page();}catch(error){console.error("首頁畫面初始化失敗：",error);const host=document.getElementById("page");if(host)host.innerHTML='<div class="notice" style="background:#fff0f0;color:#9b3e3e">首頁載入遇到問題。請重新整理頁面；若仍無法載入，請將瀏覽器主控台錯誤訊息提供給管理者。</div>';}
 </script>
 
 <script type="module">
