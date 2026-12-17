@@ -155,7 +155,7 @@ function startCloudListeners() {
       if (typeof page === "function") page();
     }, error => {
       console.error("Firestore read error:", collectionName, error);
-      setMessage("雲端資料讀取失敗：" + error.code, true);
+      setMessage("雲端資料讀取失敗：" + error.code, true); const host=document.getElementById("page"); if(host) host.insertAdjacentHTML("afterbegin", '<div class="notice" style="background:#fff0f0;color:#9b3e3e">申請資料讀取失敗：' + esc(error.code || error.message) + '。請檢查 Firestore 資料庫讀取權限。</div>');
     });
     cloudUnsubscribers.push(unsub);
   }
