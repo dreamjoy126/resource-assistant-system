@@ -125,7 +125,7 @@ function feedbackSummary(rows){
  const all=rows.flatMap(x=>keys.map(k=>Number(x[k])).filter(n=>Number.isFinite(n)&&n>=1&&n<=5));
  const overall=rows.map(x=>Number(x.overall)).filter(n=>Number.isFinite(n)&&n>=1&&n<=5);
  const avg=a=>a.length?a.reduce((sum,n)=>sum+n,0)/a.length:0;
- return {allAverage:avg(all),overallAverage:avg(overall),overallCount:overall.length,distribution:[1,2,3,4,5].map(score=>overall.filter(n=>n===score).length)};
+ return {allAverage:avg(all),overallAverage:avg(overall),overallCount:overall.length,allCount:all.length,distribution:[1,2,3,4,5].map(score=>all.filter(n=>n===score).length)};
 }
 function exportFeedbackCsv(){
  if(!["admin","counselor"].includes(window.currentCloudRole)){alert("只有管理者及輔導員可以匯出問卷。");return;}
@@ -133,7 +133,7 @@ function exportFeedbackCsv(){
  const cols=["學年度學期","學生姓名","系級","協助同學","協助類型","其他協助","出勤守時","服務態度","協助品質","學習生活幫助","溝通順暢","整體滿意度","值得肯定","改進建議"];
  const keys=["term","student","department","assistant","assistance","otherAssistance","attendance","attitude","quality","helpful","communication","overall","strengths","improvements"];
  const q=v=>'"'+String(Array.isArray(v)?v.join("、"):v??"").replace(/"/g,'""')+'"';
- const summary=[["統計摘要"],["問卷份數",rows.length],["六項評量總平均",s.allAverage?s.allAverage.toFixed(2):"無資料"],["整體滿意度平均",s.overallAverage?s.overallAverage.toFixed(2):"無資料"],["整體滿意度有效份數",s.overallCount],...s.distribution.map((n,i)=>["整體滿意度"+(i+1)+"分份數",n]),[],cols];
+ const summary=[["統計摘要"],["問卷份數",rows.length],["六項評量總平均",s.allAverage?s.allAverage.toFixed(2):"無資料"],["整體滿意度平均",s.overallAverage?s.overallAverage.toFixed(2):"無資料"],["六項評量有效評分總數",s.allCount],["整體滿意度有效份數",s.overallCount],...s.distribution.map((n,i)=>["六項評量合併統計－"+(["非常不滿意","不滿意","普通","滿意","非常滿意"][i]),n,s.allCount?(n/s.allCount*100).toFixed(1)+"%":"0.0%"]),[],cols];
  const csv="\uFEFF"+[...summary.map(row=>row.map(q).join(",")),...rows.map(x=>keys.map(k=>q(x[k])).join(","))].join("\r\n");
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="協助同學滿意度問卷_含統計摘要.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -143,11 +143,11 @@ function renderFeedbackAdmin(){
  const rows=(data.feedback||[]).slice().sort((a,b)=>String(b.createdAt?.seconds||b.createdAt||"").localeCompare(String(a.createdAt?.seconds||a.createdAt||"")));
  const s=feedbackSummary(rows),total=s.distribution.reduce((a,b)=>a+b,0),colors=["#d98b8b","#e8b36a","#e6d27c","#8fb9a3","#7d9fc7"];
  let angle=0;const stops=s.distribution.map((n,i)=>{const from=angle;angle+=total?n/total*100:0;return colors[i]+" "+from+"% "+angle+"%";}).join(",");
- const chart=total?'<div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:12px 0"><div role="img" aria-label="整體滿意度一至五分分布圓餅圖" style="width:170px;height:170px;border-radius:50%;background:conic-gradient('+stops+')"></div><div>'+s.distribution.map((n,i)=>'<p style="margin:7px 0"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+colors[i]+';margin-right:8px"></span>'+(i+1)+'分：'+n+'份（'+(total?(n/total*100).toFixed(1):"0.0")+'%）</p>').join("")+'</div></div>':'<p class="muted">尚無可統計的整體滿意度評分。</p>';
+ const chart=total?'<div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:12px 0"><div role="img" aria-label="整體滿意度一至五分分布圓餅圖" style="width:170px;height:170px;border-radius:50%;background:conic-gradient('+stops+')"></div><div>'+s.distribution.map((n,i)=>'<p style="margin:7px 0"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+colors[i]+';margin-right:8px"></span>'+(['非常不滿意','不滿意','普通','滿意','非常滿意'][i])+'：'+n+'題（'+(total?(n/total*100).toFixed(1):"0.0")+'%）</p>').join("")+'</div></div>':'<p class="muted">尚無可統計的整體滿意度評分。</p>';
  const stats='<div class="stats-grid">'+stat("📋","#e9eef8","問卷份數",rows.length,"份有效回饋")+stat("⭐","#f7efdc","六項評量總平均",s.allAverage?s.allAverage.toFixed(2):"—","以所有有效評分計算")+stat("💛","#f8e9e8","整體滿意度平均",s.overallAverage?s.overallAverage.toFixed(2):"—","滿分 5 分")+'</div>';
  const ratingLabels=[["出勤狀況與守時性","attendance"],["服務態度與熱忱","attitude"],["協助內容的品質","quality"],["對學習或生活的幫助","helpful"],["溝通順暢度","communication"],["整體滿意度","overall"]];
  const details=rows.length?rows.map(x=>'<div class="panel feedback-record" data-search="'+esc([x.term,x.student,x.department,x.assistant,(x.assistance||[]).join(" ")].join(" ").toLowerCase())+'" style="border:1px solid #e5e8eb;margin:12px 0"><div class="panel-head"><h2>'+esc(x.student||"未填姓名")+'（'+esc(x.department||"未填系級")+'）</h2><span class="muted">'+esc(x.term||"未填學期")+'</span></div><p><b>協助同學：</b>'+esc(x.assistant||"—")+'　<b>協助類型：</b>'+esc(Array.isArray(x.assistance)?x.assistance.join("、"):"—")+'</p><div class="table-wrap"><table><thead><tr><th>評量項目</th><th>分數</th></tr></thead><tbody>'+ratingLabels.map(([label,key])=>'<tr><td>'+label+'</td><td>'+esc(x[key]||"—")+'／5</td></tr>').join("")+'</tbody></table></div><p><b>值得肯定的地方：</b><br>'+esc(x.strengths||"未填寫").replace(/\n/g,"<br>")+'</p><p><b>改進建議／其他回饋：</b><br>'+esc(x.improvements||"未填寫").replace(/\n/g,"<br>")+'</p></div>').join(""):'<div class="empty">目前尚無雲端問卷資料。</div>';
- return '<div class="panel"><div class="toolbar"><input id="feedbackAdminSearch" placeholder="搜尋學期、學生姓名、系級或助理姓名" oninput="filterFeedbackAdmin()"><button class="btn light" onclick="exportFeedbackCsv()">匯出 Excel（含統計摘要）</button></div><p class="muted">問卷內容僅供資源教室授權人員查看。</p></div>'+stats+'<div class="panel"><h2>整體滿意度分布</h2><p class="muted">依「整體滿意度」1 至 5 分統計</p>'+chart+'</div><div class="panel"><h2>問卷明細</h2>'+details+'</div>';
+ return '<div class="panel"><div class="toolbar"><input id="feedbackAdminSearch" placeholder="搜尋學期、學生姓名、系級或助理姓名" oninput="filterFeedbackAdmin()"><button class="btn light" onclick="exportFeedbackCsv()">匯出 Excel（含統計摘要）</button></div><p class="muted">問卷內容僅供資源教室授權人員查看。</p></div>'+stats+'<div class="panel"><h2>六項評量滿意度分布</h2><p class="muted">合併六項評量的所有有效作答，依五個滿意度等級統計（1＝非常不滿意，5＝非常滿意）</p>'+chart+'</div><div class="panel"><h2>問卷明細</h2>'+details+'</div>';
 }
 
 function page(){document.getElementById("crumb").textContent=labels[current];document.querySelectorAll("#nav button[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===current));let html="";
