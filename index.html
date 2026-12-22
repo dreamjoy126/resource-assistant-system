@@ -213,7 +213,7 @@ function openApplicationDocument(i,autoPrint=false,viewMode=false){const x=data.
 function viewApplication(i){openApplicationDocument(i,false,true);}
 
 function downloadApplication(i){const x=data.applications[i];if(!x)return alert("找不到這筆申請資料。");const html=applicationDocument(x);const blob=new Blob(["\\ufeff",html],{type:"application/msword;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="資源教室助理人員需求申請_"+(x.name||"申請單")+".doc";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-async function toggleApplicationStatus(i){const row=data.applications[i];if(!row)return;const next=row.status==="已核准"?"待審核":"已核准";if(!confirm("確定將此申請單狀態改為「"+next+"」？"))return;try{if(row._id){await window.updateCloudRecord("applications",row._id,{status:next,reviewedBy:window.currentCloudUid||"",reviewedAt:new Date().toISOString()});}else{row.status=next;save();page();}alert("申請狀態已更新為「"+next+"」。");}catch(error){alert("狀態更新失敗："+(error.code||error.message));}}
+async function toggleApplicationStatus(i){if(!["admin","counselor"].includes(window.currentCloudRole)){alert("僅限個管輔導老師或系統管理者核准需求申請。");return;}const row=data.applications[i];if(!row)return;const next=row.status==="已核准"?"待審核":"已核准";if(!confirm("確定將此申請單狀態改為「"+next+"」？"))return;try{if(row._id){await window.updateCloudRecord("applications",row._id,{status:next,reviewedBy:window.currentCloudUid||"",reviewedAt:new Date().toISOString()});}else{row.status=next;save();page();}alert("申請狀態已更新為「"+next+"」。");}catch(error){alert("狀態更新失敗："+(error.code||error.message));}}
 function go(p){current=p;page()}
 document.getElementById("nav").addEventListener("click",e=>{let b=e.target.closest("button[data-page]");if(b)go(b.dataset.page)});
 const fields={
