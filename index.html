@@ -187,9 +187,9 @@ let reportSelectedMonth="",reportSelectedAssistant="all";
 function renderReports(){
  const approved=(data.students||[]).filter(s=>String(s.status||"").trim()==="已核准"&&Number(s.approvedMonthlyHours)>0);
  const now=new Date(),currentMonth=String(now.getFullYear()-1911).padStart(3,"0")+"-"+String(now.getMonth()+1).padStart(2,"0");
- const months=new Set([currentMonth]);
- for(let offset=0;offset<24;offset++){const d=new Date(now.getFullYear(),now.getMonth()-offset,1);months.add(String(d.getFullYear()-1911).padStart(3,"0")+"-"+String(d.getMonth()+1).padStart(2,"0"));}
+ const months=new Set();
  (data.monthly||[]).forEach(x=>(x.entries||[]).forEach(e=>{const k=monthlyDateKey(e.date);if(k)months.add(k);}));
+ if(!months.size)months.add(currentMonth);
  const options=[...months].sort().reverse();
  if(!reportSelectedMonth||!months.has(reportSelectedMonth))reportSelectedMonth=currentMonth;
  const selectedRows=approved.map(s=>{const rows=(data.monthly||[]).filter(x=>String(x.assistant||"").trim()===String(s.name||"").trim()&&String(x.department||"").trim()===String(s.department||"").trim()&&String(x.studentId||"").trim()===String(s.studentId||"").trim());const hours=rows.reduce((sum,x)=>sum+(x.entries||[]).filter(e=>monthlyDateKey(e.date)===reportSelectedMonth).reduce((n,e)=>n+(Number(e.hours)||0),0),0);return {s,hours,count:rows.reduce((n,x)=>n+(x.entries||[]).filter(e=>monthlyDateKey(e.date)===reportSelectedMonth).length,0)};}).filter(x=>x.count>0&&(reportSelectedAssistant==="all"||String(x.s.name||"").trim()===reportSelectedAssistant));
