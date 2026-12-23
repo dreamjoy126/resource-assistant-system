@@ -188,6 +188,7 @@ function renderReports(){
  const approved=(data.students||[]).filter(s=>String(s.status||"").trim()==="已核准"&&Number(s.approvedMonthlyHours)>0);
  const now=new Date(),currentMonth=String(now.getFullYear()-1911).padStart(3,"0")+"-"+String(now.getMonth()+1).padStart(2,"0");
  const months=new Set([currentMonth]);
+ for(let offset=0;offset<24;offset++){const d=new Date(now.getFullYear(),now.getMonth()-offset,1);months.add(String(d.getFullYear()-1911).padStart(3,"0")+"-"+String(d.getMonth()+1).padStart(2,"0"));}
  (data.monthly||[]).forEach(x=>(x.entries||[]).forEach(e=>{const k=monthlyDateKey(e.date);if(k)months.add(k);}));
  const options=[...months].sort().reverse();
  if(!reportSelectedMonth||!months.has(reportSelectedMonth))reportSelectedMonth=currentMonth;
