@@ -275,10 +275,22 @@ let currentProfile = null;
 const authMessage = document.getElementById("authMessage");
 let cloudUser = null;
 let cloudUnsubscribers = [];
-const cloudCollections = { applications: "applications", students: "students", feedback: "feedback" };
+const cloudCollections = { applications: "applications", students: "students", feedback: "feedback", monthly: "monthlyRecords" };
 function stopCloudListeners() {
   cloudUnsubscribers.forEach(unsub => unsub());
   cloudUnsubscribers = [];
+}
+async function migrateLocalMonthlyRecords() {
+  if (!cloudUser) return;
+  const marker = "ras-monthly-migrated-" + cloudUser.uid;
+  if (localStorage.getItem(marker) === "done") return;
+  const localRows = Array.isArray(data.monthly) ? data.monthly : [];
+  if (localRows.length) {
+    for (const row of localRows) {
+      await addDoc(collection(db, "monthlyRecords"), { ...row, ownerUid: cloudUser.uid, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), migratedFromLocal: true });
+    }
+  }
+  localStorage.setItem(marker, "done");
 }
 function startCloudListeners() {
   stopCloudListeners();
@@ -302,6 +314,7 @@ window.saveCloudRecord = async (type, record) => {
   const payload = { ...record, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
   if (type === "applications") payload.applicantUid = cloudUser.uid;
   if (type === "students") payload.assistantUids = Array.isArray(record.assistantUids) ? record.assistantUids : [];
+  if (type === "monthly") payload.ownerUid = cloudUser.uid;
   await addDoc(collection(db, collectionName), payload);
 };
 window.updateCloudRecord = async (type, id, changes) => { if (!cloudUser) throw new Error("尚未完成登入驗證。"); const collectionName = cloudCollections[type]; if (!collectionName || !id) throw new Error("找不到要更新的雲端資料。"); await updateDoc(doc(db, collectionName, id), { ...changes, updatedAt: serverTimestamp() }); };
@@ -364,6 +377,8 @@ async function verifyProfile(user) {
   if (!["admin", "counselor", "assistant", "viewer"].includes(profile.role)) {
     throw new Error("帳號角色設定不正確，請聯絡系統管理者。");
   }
+  cloudUser = user;
+  try { await migrateLocalMonthlyRecords(); } catch (migrationError) { console.error("本機工作紀錄雲端備份失敗：", migrationError); setMessage("工作紀錄雲端備份未完成，請確認 Firestore monthlyRecords 權限後重新登入。", true); throw migrationError; }
   showApp(user, profile);
 }
 document.getElementById("loginForm").addEventListener("submit", async (event) => {
