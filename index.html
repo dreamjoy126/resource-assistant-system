@@ -257,7 +257,7 @@ import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   GoogleAuthProvider, signInWithPopup, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { getFirestore, doc, getDoc, collection, addDoc, deleteDoc, onSnapshot, serverTimestamp, getDocs, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, addDoc, deleteDoc, onSnapshot, serverTimestamp, getDocs, setDoc, updateDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAcQzk4d9B6k12SOyf0zyfQzkfsY8zONfI",
@@ -296,7 +296,8 @@ function startCloudListeners() {
   stopCloudListeners();
   for (const [localKey, collectionName] of Object.entries(cloudCollections)) {
     if (localKey === "feedback" && !["admin", "counselor"].includes(currentProfile?.role)) continue;
-    const unsub = onSnapshot(collection(db, collectionName), snapshot => {
+    const source = localKey === "monthly" && !["admin", "counselor", "viewer"].includes(currentProfile?.role) ? query(collection(db, collectionName), where("ownerUid", "==", cloudUser.uid)) : collection(db, collectionName);
+    const unsub = onSnapshot(source, snapshot => {
       data[localKey] = snapshot.docs.map(item => ({ ...item.data(), _id: item.id }));
       save();
       if (typeof page === "function") page();
