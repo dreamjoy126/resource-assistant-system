@@ -335,16 +335,32 @@ window.checkMonthlyCloud = async () => {
   }
 };
 window.saveCloudRecord = async (type, record) => {
-  if (!cloudUser) throw new Error("尚未完成登入驗證。");
+  if (!cloudUser) throw new Error("尚未完成登入驗證，工作紀錄未送出 Firebase。");
   const collectionName = cloudCollections[type];
   if (!collectionName) throw new Error("此資料類型尚未開放雲端儲存。");
   const payload = { ...record, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
   if (type === "applications") payload.applicantUid = cloudUser.uid;
   if (type === "students") payload.assistantUids = Array.isArray(record.assistantUids) ? record.assistantUids : [];
-  if (type === "monthly") payload.ownerUid = cloudUser.uid;
-  await addDoc(collection(db, collectionName), payload);
+  if (type === "monthly") {
+    payload.ownerUid = cloudUser.uid;
+    payload.storageVersion = 2;
+  }
+  // 只有 Firestore 寫入並讀回成功，才視為真正儲存完成。
+  const savedRef = await addDoc(collection(db, collectionName), payload);
+  const confirmation = await getDoc(savedRef);
+  if (!confirmation.exists()) throw new Error("資料已送出但 Firebase 讀回驗證失敗，請勿關閉頁面，並聯絡管理者檢查。");
+  return savedRef.id;
 };
-window.updateCloudRecord = async (type, id, changes) => { if (!cloudUser) throw new Error("尚未完成登入驗證。"); const collectionName = cloudCollections[type]; if (!collectionName || !id) throw new Error("找不到要更新的雲端資料。"); await updateDoc(doc(db, collectionName, id), { ...changes, updatedAt: serverTimestamp() }); };
+window.updateCloudRecord = async (type, id, changes) => {
+  if (!cloudUser) throw new Error("尚未完成登入驗證。");
+  const collectionName = cloudCollections[type];
+  if (!collectionName || !id) throw new Error("找不到要更新的雲端資料。");
+  const targetRef = doc(db, collectionName, id);
+  await updateDoc(targetRef, { ...changes, updatedAt: serverTimestamp() });
+  const confirmation = await getDoc(targetRef);
+  if (!confirmation.exists()) throw new Error("修改後無法從 Firebase 讀回資料，請聯絡管理者檢查。");
+  return true;
+};
 window.saveCloudFeedback = async record => {
   if (!cloudUser) throw new Error("請先登入後再送出問卷。");
   await addDoc(collection(db, "feedback"), { ...record, submittedBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
