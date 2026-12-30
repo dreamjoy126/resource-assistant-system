@@ -298,7 +298,14 @@ function startCloudListeners() {
     if (localKey === "feedback" && !["admin", "counselor"].includes(currentProfile?.role)) continue;
     const source = localKey === "monthly" && !["admin", "counselor", "viewer"].includes(currentProfile?.role) ? query(collection(db, collectionName), where("ownerUid", "==", cloudUser.uid)) : collection(db, collectionName);
     const unsub = onSnapshot(source, snapshot => {
-      data[localKey] = snapshot.docs.map(item => ({ ...item.data(), _id: item.id }));
+      const cloudRows = snapshot.docs.map(item => ({ ...item.data(), _id: item.id }));
+      // 防止 Firestore 空集合意外覆蓋本機仍保有的工作紀錄；保留資料供後續救援/同步。
+      if (localKey === "monthly" && snapshot.empty && Array.isArray(data.monthly) && data.monthly.length > 0) {
+        console.warn("monthlyRecords 雲端為空，已保留本機工作紀錄，未執行覆蓋。");
+        if (typeof page === "function") page();
+        return;
+      }
+      data[localKey] = cloudRows;
       save();
       if (typeof page === "function") page();
     }, error => {
