@@ -284,9 +284,10 @@ function stopCloudListeners() {
 }
 async function migrateLocalMonthlyRecords() {
   if (!cloudUser) return;
+  // 僅同步屬於目前管理者帳號、且尚未有雲端 ID 的舊本機資料。
+  // 避免把不同登入者的本機紀錄誤歸到管理者名下。
   const localRows = Array.isArray(data.monthly) ? data.monthly : [];
-  // 每次登入都補同步尚未有 Firestore ID 的本機紀錄；不再依賴一次性的 migration marker。
-  const unsyncedRows = localRows.filter(row => !row._id && !row.ownerUid);
+  const unsyncedRows = localRows.filter(row => !row._id && (!row.ownerUid || row.ownerUid === cloudUser.uid));
   for (const row of unsyncedRows) {
     await addDoc(collection(db, "monthlyRecords"), { ...row, ownerUid: cloudUser.uid, createdBy: cloudUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), migratedFromLocal: true });
   }
